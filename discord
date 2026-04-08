@@ -1,0 +1,1013 @@
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+--// ==================== [CONFIGURATION] ====================
+local WEBHOOKS = {
+    {
+        name = "📋 القوانين",
+        url = "https://discord.com/api/webhooks/1490847578290389233/v3CzT6ac7Bgrm0rvwHpCv1hxNrD1z8659X_7n6jd9Qr-hpRfbmxfrrDzccQidQNBmWWN",
+        color = 0x5865F2,
+        icon = "📋"
+    },
+    {
+        name = "📢 أخبار السيرفر",
+        url = "https://discord.com/api/webhooks/1491217820892266628/s0vF9MWgneblSyyrlfeMjperb_urpRxjtr6j1mUaaJl9sG_dYJAyGXE3jSPa9Ubxu3nI",
+        color = 0xFEE75C,
+        icon = "📢"
+    },
+    {
+        name = "💳 طرق الدفع",
+        url = "https://discord.com/api/webhooks/1491217923535273996/xdd-9k8YGb1CdQixbTwVcHR1LbTcGjufG5ZP4OTSNobJIQ_QTRimrlTt42tGi9mz2eev",
+        color = 0x57F287,
+        icon = "💳"
+    },
+    {
+        name = "🔔 تحديثات السكربت",
+        url = "https://discord.com/api/webhooks/1491218109623959674/p4zy_TlXGS_VL9mWOEbMZypA_46pjiBnbd4a2ps2uVYY_DYo2FjHu-vUWNFVEmJj-HB-",
+        color = 0xEB459E,
+        icon = "🔔"
+    }
+}
+
+--// ==================== [DELETE OLD GUI] ====================
+pcall(function()
+    local old = PlayerGui:FindFirstChild("LuxuryWebhookUI")
+    if old then old:Destroy() end
+end)
+
+--// ==================== [VARIABLES] ====================
+local SelectedWebhook = 1
+local IsSending = false
+local FailedMessage = nil
+
+--// ==================== [AUDIO SYSTEM] ====================
+local function PlaySound(soundId, volume)
+    pcall(function()
+        local sound = Instance.new("Sound")
+        sound.SoundId = "rbxassetid://" .. tostring(soundId)
+        sound.Volume = volume or 0.5
+        sound.Parent = PlayerGui
+        sound:Play()
+        sound.Ended:Connect(function() sound:Destroy() end)
+    end)
+end
+
+--// ==================== [COLORS] ====================
+local Colors = {
+    bg = Color3.fromRGB(12, 12, 20),
+    sidebar = Color3.fromRGB(8, 8, 15),
+    accent = Color3.fromRGB(88, 101, 242),
+    accent2 = Color3.fromRGB(235, 69, 158),
+    text = Color3.fromRGB(255, 255, 255),
+    textDim = Color3.fromRGB(150, 150, 170),
+    input = Color3.fromRGB(20, 20, 35),
+    success = Color3.fromRGB(87, 242, 135),
+    error = Color3.fromRGB(237, 66, 69),
+    card = Color3.fromRGB(25, 25, 40),
+    gold = Color3.fromRGB(255, 215, 0),
+    warning = Color3.fromRGB(255, 193, 7)
+}
+
+--// ==================== [MAIN GUI] ====================
+local SG = Instance.new("ScreenGui")
+SG.Name = "LuxuryWebhookUI"
+SG.ResetOnSpawn = false
+SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+SG.Parent = PlayerGui
+
+--// Main Frame
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 0, 0, 0)
+Main.Position = UDim2.new(0.5, 0, 0.5, 0)
+Main.BackgroundColor3 = Colors.bg
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Parent = SG
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 25)
+
+--// Animated Glow Border
+local Glow = Instance.new("ImageLabel", Main)
+Glow.Name = "Glow"
+Glow.Size = UDim2.new(1, 80, 1, 80)
+Glow.Position = UDim2.new(0, -40, 0, -40)
+Glow.BackgroundTransparency = 1
+Glow.Image = "rbxassetid://5554236805"
+Glow.ImageColor3 = Colors.accent
+Glow.ImageTransparency = 0.85
+Glow.ScaleType = Enum.ScaleType.Slice
+Glow.SliceCenter = Rect.new(23, 23, 277, 277)
+Glow.ZIndex = 0
+
+task.spawn(function()
+    while Main and Main.Parent do
+        local hue = (tick() * 0.03) % 1
+        TweenService:Create(Glow, TweenInfo.new(3), {
+            ImageColor3 = Color3.fromHSV(hue, 0.7, 0.9)
+        }):Play()
+        task.wait(3)
+    end
+end)
+
+--// ==================== [OPEN ANIMATION] ====================
+local function OpenAnimation()
+    PlaySound("6895079853", 0.3)
+    
+    local tweenInfo = TweenInfo.new(0.8, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    
+    TweenService:Create(Main, tweenInfo, {
+        Size = UDim2.new(0, 900, 0, 600),
+        Position = UDim2.new(0.5, -450, 0.5, -300)
+    }):Play()
+    
+    Main.Rotation = 5
+    TweenService:Create(Main, TweenInfo.new(0.5), {Rotation = 0}):Play()
+end
+
+--// ==================== [CLOSE ANIMATION] ====================
+local function CloseAnimation()
+    PlaySound("6895079853", 0.3)
+    
+    local tweenInfo = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+    
+    local tween = TweenService:Create(Main, tweenInfo, {
+        Size = UDim2.new(0, 0, 0, 0),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Rotation = -5
+    })
+    
+    tween.Completed:Connect(function()
+        SG:Destroy()
+    end)
+    
+    tween:Play()
+end
+
+--// Sidebar (Left Panel)
+local Sidebar = Instance.new("Frame")
+Sidebar.Name = "Sidebar"
+Sidebar.Size = UDim2.new(0, 280, 1, 0)
+Sidebar.BackgroundColor3 = Colors.sidebar
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = Main
+
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 25)
+
+--// Sidebar Header
+local SidebarHeader = Instance.new("Frame", Sidebar)
+SidebarHeader.Size = UDim2.new(1, 0, 0, 100)
+SidebarHeader.BackgroundTransparency = 1
+
+local SidebarTitle = Instance.new("TextLabel", SidebarHeader)
+SidebarTitle.Size = UDim2.new(1, -30, 0, 40)
+SidebarTitle.Position = UDim2.new(0, 20, 0, 25)
+SidebarTitle.BackgroundTransparency = 1
+SidebarTitle.Text = "📡 WEBHOOKS"
+SidebarTitle.TextColor3 = Colors.text
+SidebarTitle.Font = Enum.Font.GothamBlack
+SidebarTitle.TextSize = 24
+SidebarTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local WebhookCount = Instance.new("TextLabel", SidebarHeader)
+WebhookCount.Size = UDim2.new(1, -30, 0, 25)
+WebhookCount.Position = UDim2.new(0, 20, 0, 65)
+WebhookCount.BackgroundTransparency = 1
+WebhookCount.Text = #WEBHOOKS .. " Channels"
+WebhookCount.TextColor3 = Colors.textDim
+WebhookCount.Font = Enum.Font.GothamBold
+WebhookCount.TextSize = 14
+WebhookCount.TextXAlignment = Enum.TextXAlignment.Left
+
+--// Divider
+local Divider = Instance.new("Frame", Sidebar)
+Divider.Size = UDim2.new(0.9, 0, 0, 2)
+Divider.Position = UDim2.new(0.05, 0, 0, 100)
+Divider.BackgroundColor3 = Colors.accent
+Divider.BackgroundTransparency = 0.6
+Divider.BorderSizePixel = 0
+
+Instance.new("UICorner", Divider).CornerRadius = UDim.new(1, 0)
+
+--// SCROLLING FRAME FOR WEBHOOKS
+local ListContainer = Instance.new("ScrollingFrame", Sidebar)
+ListContainer.Name = "WebhookList"
+ListContainer.Size = UDim2.new(1, -20, 1, -130)
+ListContainer.Position = UDim2.new(0, 10, 0, 115)
+ListContainer.BackgroundTransparency = 1
+ListContainer.BorderSizePixel = 0
+ListContainer.ScrollBarThickness = 6
+ListContainer.ScrollBarImageColor3 = Colors.accent
+ListContainer.ScrollBarImageTransparency = 0.3
+ListContainer.CanvasSize = UDim2.new(0, 0, 0, #WEBHOOKS * 75)
+
+--// Create Webhook Button Function
+local function CreateWebhookButton(index, data)
+    local Btn = Instance.new("TextButton")
+    Btn.Name = "Webhook_" .. index
+    Btn.Size = UDim2.new(0.95, 0, 0, 65)
+    Btn.Position = UDim2.new(0.025, 0, 0, (index - 1) * 75)
+    Btn.BackgroundColor3 = Colors.input
+    Btn.BackgroundTransparency = 0.4
+    Btn.Text = ""
+    Btn.AutoButtonColor = false
+    Btn.Parent = ListContainer
+    Btn.ZIndex = 10
+
+    local Corner = Instance.new("UICorner", Btn)
+    Corner.CornerRadius = UDim.new(0, 15)
+
+    local Stroke = Instance.new("UIStroke", Btn)
+    Stroke.Thickness = 2
+    Stroke.Color = index == 1 and Colors.accent or Color3.fromRGB(40, 40, 60)
+    Stroke.Transparency = index == 1 and 0 or 0.6
+    Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+    local IconBg = Instance.new("Frame", Btn)
+    IconBg.Size = UDim2.new(0, 45, 0, 45)
+    IconBg.Position = UDim2.new(0, 10, 0.5, -22)
+    IconBg.BackgroundColor3 = Color3.fromRGB(data.color)
+    IconBg.BackgroundTransparency = 0.8
+    IconBg.BorderSizePixel = 0
+    IconBg.ZIndex = 11
+
+    Instance.new("UICorner", IconBg).CornerRadius = UDim.new(0, 12)
+
+    local Icon = Instance.new("TextLabel", IconBg)
+    Icon.Size = UDim2.new(1, 0, 1, 0)
+    Icon.BackgroundTransparency = 1
+    Icon.Text = data.icon or "📡"
+    Icon.TextColor3 = Colors.text
+    Icon.Font = Enum.Font.GothamBold
+    Icon.TextSize = 24
+    Icon.ZIndex = 12
+
+    local Name = Instance.new("TextLabel", Btn)
+    Name.Size = UDim2.new(1, -75, 0, 25)
+    Name.Position = UDim2.new(0, 65, 0, 10)
+    Name.BackgroundTransparency = 1
+    Name.Text = data.name
+    Name.TextColor3 = index == 1 and Colors.accent or Colors.text
+    Name.Font = Enum.Font.GothamBold
+    Name.TextSize = 15
+    Name.TextXAlignment = Enum.TextXAlignment.Left
+    Name.TextTruncate = Enum.TextTruncate.AtEnd
+    Name.ZIndex = 11
+
+    local Status = Instance.new("TextLabel", Btn)
+    Status.Size = UDim2.new(1, -75, 0, 18)
+    Status.Position = UDim2.new(0, 65, 0, 35)
+    Status.BackgroundTransparency = 1
+    Status.Text = index == 1 and "● Selected" or "○ Click to select"
+    Status.TextColor3 = index == 1 and Colors.success or Colors.textDim
+    Status.Font = Enum.Font.Gotham
+    Status.TextSize = 12
+    Status.TextXAlignment = Enum.TextXAlignment.Left
+    Status.ZIndex = 11
+
+    local Badge = Instance.new("TextLabel", Btn)
+    Badge.Size = UDim2.new(0, 28, 0, 28)
+    Badge.Position = UDim2.new(1, -38, 0.5, -14)
+    Badge.BackgroundColor3 = index == 1 and Colors.accent or Color3.fromRGB(40, 40, 60)
+    Badge.BorderSizePixel = 0
+    Badge.Text = tostring(index)
+    Badge.TextColor3 = Colors.text
+    Badge.Font = Enum.Font.GothamBlack
+    Badge.TextSize = 14
+    Badge.ZIndex = 11
+
+    Instance.new("UICorner", Badge).CornerRadius = UDim.new(0, 8)
+
+    Btn.MouseButton1Click:Connect(function()
+        if SelectedWebhook == index then return end
+        PlaySound("6895079853", 0.4)
+
+        local oldBtn = ListContainer:FindFirstChild("Webhook_" .. SelectedWebhook)
+        if oldBtn then
+            local oldStroke = oldBtn:FindFirstChildOfClass("UIStroke")
+            if oldStroke then
+                TweenService:Create(oldStroke, TweenInfo.new(0.3), {
+                    Color = Color3.fromRGB(40, 40, 60),
+                    Transparency = 0.6
+                }):Play()
+            end
+
+            for _, child in pairs(oldBtn:GetChildren()) do
+                if child:IsA("TextLabel") then
+                    if child.Text:find("Selected") then
+                        child.Text = "○ Click to select"
+                        child.TextColor3 = Colors.textDim
+                    elseif child.Name ~= "Badge" and child.Text ~= tostring(SelectedWebhook) then
+                        TweenService:Create(child, TweenInfo.new(0.3), {
+                            TextColor3 = Colors.text
+                        }):Play()
+                    end
+                elseif child:IsA("Frame") and child.Name == "IconBg" then
+                    TweenService:Create(child, TweenInfo.new(0.3), {
+                        BackgroundTransparency = 0.8
+                    }):Play()
+                elseif child:IsA("TextLabel") and child.Name == "Badge" then
+                    TweenService:Create(child, TweenInfo.new(0.3), {
+                        BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+                    }):Play()
+                end
+            end
+        end
+
+        SelectedWebhook = index
+        TweenService:Create(Stroke, TweenInfo.new(0.3), {
+            Color = Colors.accent,
+            Transparency = 0
+        }):Play()
+
+        TweenService:Create(Name, TweenInfo.new(0.3), {
+            TextColor3 = Colors.accent
+        }):Play()
+
+        TweenService:Create(IconBg, TweenInfo.new(0.3), {
+            BackgroundTransparency = 0.4
+        }):Play()
+
+        Status.Text = "● Selected"
+        Status.TextColor3 = Colors.success
+
+        TweenService:Create(Badge, TweenInfo.new(0.3), {
+            BackgroundColor3 = Colors.accent
+        }):Play()
+
+        UpdateSelectedDisplay()
+    end)
+
+    Btn.MouseEnter:Connect(function()
+        if SelectedWebhook ~= index then
+            TweenService:Create(Btn, TweenInfo.new(0.2), {
+                BackgroundTransparency = 0.2
+            }):Play()
+        end
+    end)
+
+    Btn.MouseLeave:Connect(function()
+        if SelectedWebhook ~= index then
+            TweenService:Create(Btn, TweenInfo.new(0.2), {
+                BackgroundTransparency = 0.4
+            }):Play()
+        end
+    end)
+end
+
+for i, webhook in ipairs(WEBHOOKS) do
+    CreateWebhookButton(i, webhook)
+end
+
+--// Content Area (Right Panel)
+local Content = Instance.new("Frame")
+Content.Name = "Content"
+Content.Size = UDim2.new(1, -310, 1, -40)
+Content.Position = UDim2.new(0, 300, 0, 20)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
+
+--// Header
+local Header = Instance.new("Frame", Content)
+Header.Size = UDim2.new(1, 0, 0, 80)
+Header.BackgroundTransparency = 1
+
+local HeaderTitle = Instance.new("TextLabel", Header)
+HeaderTitle.Size = UDim2.new(1, 0, 0, 40)
+HeaderTitle.Position = UDim2.new(0, 0, 0, 0)
+HeaderTitle.BackgroundTransparency = 1
+HeaderTitle.Text = "💎 Luxury Messenger"
+HeaderTitle.TextColor3 = Colors.text
+HeaderTitle.Font = Enum.Font.GothamBlack
+HeaderTitle.TextSize = 28
+
+local TitleGradient = Instance.new("UIGradient", HeaderTitle)
+TitleGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Colors.accent),
+    ColorSequenceKeypoint.new(0.5, Colors.accent2),
+    ColorSequenceKeypoint.new(1, Colors.gold)
+})
+TitleGradient.Rotation = 45
+
+local HeaderSub = Instance.new("TextLabel", Header)
+HeaderSub.Size = UDim2.new(1, 0, 0, 25)
+HeaderSub.Position = UDim2.new(0, 0, 0, 45)
+HeaderSub.BackgroundTransparency = 1
+HeaderSub.Text = "Send messages to Discord channels"
+HeaderSub.TextColor3 = Colors.textDim
+HeaderSub.Font = Enum.Font.Gotham
+HeaderSub.TextSize = 14
+
+--// Selected Channel Card
+local SelectedCard = Instance.new("Frame", Content)
+SelectedCard.Size = UDim2.new(1, 0, 0, 70)
+SelectedCard.Position = UDim2.new(0, 0, 0, 90)
+SelectedCard.BackgroundColor3 = Colors.card
+SelectedCard.BorderSizePixel = 0
+
+Instance.new("UICorner", SelectedCard).CornerRadius = UDim.new(0, 20)
+
+local CardStroke = Instance.new("UIStroke", SelectedCard)
+CardStroke.Thickness = 2
+CardStroke.Color = Colors.accent
+CardStroke.Transparency = 0.3
+
+local SelectedLabel = Instance.new("TextLabel", SelectedCard)
+SelectedLabel.Size = UDim2.new(0, 140, 0, 25)
+SelectedLabel.Position = UDim2.new(0, 20, 0, 10)
+SelectedLabel.BackgroundTransparency = 1
+SelectedLabel.Text = "📡 Target Channel:"
+SelectedLabel.TextColor3 = Colors.textDim
+SelectedLabel.Font = Enum.Font.GothamBold
+SelectedLabel.TextSize = 13
+SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local SelectedName = Instance.new("TextLabel", SelectedCard)
+SelectedName.Size = UDim2.new(1, -40, 0, 30)
+SelectedName.Position = UDim2.new(0, 20, 0, 35)
+SelectedName.BackgroundTransparency = 1
+SelectedName.Text = WEBHOOKS[1].name
+SelectedName.TextColor3 = Colors.accent
+SelectedName.Font = Enum.Font.GothamBlack
+SelectedName.TextSize = 22
+SelectedName.TextXAlignment = Enum.TextXAlignment.Left
+
+function UpdateSelectedDisplay()
+    SelectedName.Text = WEBHOOKS[SelectedWebhook].name
+    TweenService:Create(SelectedName, TweenInfo.new(0.4), {
+        TextColor3 = Color3.fromRGB(255, 255, 255)
+    }):Play()
+    task.delay(0.2, function()
+        TweenService:Create(SelectedName, TweenInfo.new(0.4), {
+            TextColor3 = Colors.accent
+        }):Play()
+    end)
+end
+
+--// Input Container
+local InputContainer = Instance.new("Frame", Content)
+InputContainer.Size = UDim2.new(1, 0, 1, -280)
+InputContainer.Position = UDim2.new(0, 0, 0, 175)
+InputContainer.BackgroundTransparency = 1
+
+--// Username Section
+local UserSection = Instance.new("Frame", InputContainer)
+UserSection.Size = UDim2.new(1, 0, 0, 70)
+UserSection.BackgroundTransparency = 1
+
+local UserLabel = Instance.new("TextLabel", UserSection)
+UserLabel.Size = UDim2.new(0, 150, 0, 20)
+UserLabel.Position = UDim2.new(0, 5, 0, 0)
+UserLabel.BackgroundTransparency = 1
+UserLabel.Text = "👤 Your Name"
+UserLabel.TextColor3 = Colors.textDim
+UserLabel.Font = Enum.Font.GothamBold
+UserLabel.TextSize = 13
+UserLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local UsernameBox = Instance.new("TextBox", UserSection)
+UsernameBox.Size = UDim2.new(1, -10, 0, 40)
+UsernameBox.Position = UDim2.new(0, 5, 0, 22)
+UsernameBox.BackgroundColor3 = Colors.input
+UsernameBox.BorderSizePixel = 0
+UsernameBox.Text = Player.Name
+UsernameBox.TextColor3 = Colors.text
+UsernameBox.Font = Enum.Font.GothamBold
+UsernameBox.TextSize = 16
+UsernameBox.PlaceholderText = "Enter your name..."
+UsernameBox.PlaceholderColor3 = Color3.fromRGB(80, 80, 100)
+UsernameBox.ClearTextOnFocus = false
+
+Instance.new("UICorner", UsernameBox).CornerRadius = UDim.new(0, 15)
+
+local UserStroke = Instance.new("UIStroke", UsernameBox)
+UserStroke.Thickness = 2
+UserStroke.Color = Color3.fromRGB(50, 50, 70)
+UserStroke.Transparency = 0.5
+
+UsernameBox.Focused:Connect(function()
+    TweenService:Create(UserStroke, TweenInfo.new(0.2), {
+        Color = Colors.accent,
+        Transparency = 0
+    }):Play()
+end)
+
+UsernameBox.FocusLost:Connect(function()
+    TweenService:Create(UserStroke, TweenInfo.new(0.2), {
+        Color = Color3.fromRGB(50, 50, 70),
+        Transparency = 0.5
+    }):Play()
+end)
+
+--// Message Section
+local MsgSection = Instance.new("Frame", InputContainer)
+MsgSection.Size = UDim2.new(1, 0, 1, -80)
+MsgSection.Position = UDim2.new(0, 0, 0, 80)
+MsgSection.BackgroundTransparency = 1
+
+local MsgLabel = Instance.new("TextLabel", MsgSection)
+MsgLabel.Size = UDim2.new(0, 200, 0, 20)
+MsgLabel.Position = UDim2.new(0, 5, 0, 0)
+MsgLabel.BackgroundTransparency = 1
+MsgLabel.Text = "💬 Your Message"
+MsgLabel.TextColor3 = Colors.textDim
+MsgLabel.Font = Enum.Font.GothamBold
+MsgLabel.TextSize = 13
+MsgLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local MessageBox = Instance.new("TextBox", MsgSection)
+MessageBox.Size = UDim2.new(1, -10, 1, -30)
+MessageBox.Position = UDim2.new(0, 5, 0, 25)
+MessageBox.BackgroundColor3 = Colors.input
+MessageBox.BorderSizePixel = 0
+MessageBox.Text = ""
+MessageBox.TextColor3 = Colors.text
+MessageBox.Font = Enum.Font.Gotham
+MessageBox.TextSize = 15
+MessageBox.PlaceholderText = "Type your message here..."
+MessageBox.PlaceholderColor3 = Color3.fromRGB(80, 80, 100)
+MessageBox.ClearTextOnFocus = false
+MessageBox.TextWrapped = true
+MessageBox.TextXAlignment = Enum.TextXAlignment.Left
+MessageBox.TextYAlignment = Enum.TextYAlignment.Top
+MessageBox.MultiLine = true
+
+Instance.new("UICorner", MessageBox).CornerRadius = UDim.new(0, 15)
+
+local MsgStroke = Instance.new("UIStroke", MessageBox)
+MsgStroke.Thickness = 2
+MsgStroke.Color = Color3.fromRGB(50, 50, 70)
+MsgStroke.Transparency = 0.5
+
+MessageBox.Focused:Connect(function()
+    TweenService:Create(MsgStroke, TweenInfo.new(0.2), {
+        Color = Colors.accent,
+        Transparency = 0
+    }):Play()
+end)
+
+MessageBox.FocusLost:Connect(function()
+    TweenService:Create(MsgStroke, TweenInfo.new(0.2), {
+        Color = Color3.fromRGB(50, 50, 70),
+        Transparency = 0.5
+    }):Play()
+end)
+
+--// Buttons Container
+local ButtonsContainer = Instance.new("Frame", Content)
+ButtonsContainer.Size = UDim2.new(1, 0, 0, 60)
+ButtonsContainer.Position = UDim2.new(0, 0, 1, -70)
+ButtonsContainer.BackgroundTransparency = 1
+
+--// Retry Button
+local RetryBtn = Instance.new("TextButton", ButtonsContainer)
+RetryBtn.Size = UDim2.new(0.28, 0, 1, 0)
+RetryBtn.Position = UDim2.new(0.36, 0, 0, 0)
+RetryBtn.BackgroundColor3 = Colors.warning
+RetryBtn.BorderSizePixel = 0
+RetryBtn.Text = "🔄 Retry"
+RetryBtn.TextColor3 = Colors.text
+RetryBtn.Font = Enum.Font.GothamBlack
+RetryBtn.TextSize = 16
+RetryBtn.AutoButtonColor = false
+RetryBtn.Visible = false
+
+Instance.new("UICorner", RetryBtn).CornerRadius = UDim.new(0, 15)
+
+local RetryStroke = Instance.new("UIStroke", RetryBtn)
+RetryStroke.Thickness = 2
+RetryStroke.Color = Colors.gold
+RetryStroke.Transparency = 0.3
+
+RetryBtn.MouseEnter:Connect(function()
+    TweenService:Create(RetryBtn, TweenInfo.new(0.2), {BackgroundColor3 = Colors.gold}):Play()
+end)
+
+RetryBtn.MouseLeave:Connect(function()
+    TweenService:Create(RetryBtn, TweenInfo.new(0.2), {BackgroundColor3 = Colors.warning}):Play()
+end)
+
+--// Send Button
+local SendBtn = Instance.new("TextButton", ButtonsContainer)
+SendBtn.Size = UDim2.new(0.48, 0, 1, 0)
+SendBtn.Position = UDim2.new(0, 0, 0, 0)
+SendBtn.BackgroundColor3 = Colors.accent
+SendBtn.BorderSizePixel = 0
+SendBtn.Text = ""
+SendBtn.AutoButtonColor = false
+SendBtn.ClipsDescendants = true
+
+Instance.new("UICorner", SendBtn).CornerRadius = UDim.new(0, 15)
+
+local BtnGradient = Instance.new("UIGradient", SendBtn)
+BtnGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Colors.accent),
+    ColorSequenceKeypoint.new(0.5, Colors.accent2),
+    ColorSequenceKeypoint.new(1, Colors.gold)
+})
+BtnGradient.Rotation = 0
+
+task.spawn(function()
+    while SendBtn and SendBtn.Parent do
+        TweenService:Create(BtnGradient, TweenInfo.new(2), {Rotation = BtnGradient.Rotation + 180}):Play()
+        task.wait(2)
+    end
+end)
+
+local Shine = Instance.new("Frame", SendBtn)
+Shine.Size = UDim2.new(0, 80, 1, 0)
+Shine.Position = UDim2.new(0, -80, 0, 0)
+Shine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+Shine.BackgroundTransparency = 0.9
+Shine.BorderSizePixel = 0
+Shine.ZIndex = 5
+Shine.Rotation = 20
+
+Instance.new("UICorner", Shine).CornerRadius = UDim.new(0, 10)
+
+local SendText = Instance.new("TextLabel", SendBtn)
+SendText.Size = UDim2.new(1, 0, 1, 0)
+SendText.BackgroundTransparency = 1
+SendText.Text = "🚀 Send Message"
+SendText.TextColor3 = Colors.text
+SendText.Font = Enum.Font.GothamBlack
+SendText.TextSize = 18
+SendText.ZIndex = 10
+
+local LoadingBar = Instance.new("Frame", SendBtn)
+LoadingBar.Size = UDim2.new(0, 0, 0, 3)
+LoadingBar.Position = UDim2.new(0, 0, 1, -3)
+LoadingBar.BackgroundColor3 = Colors.success
+LoadingBar.BorderSizePixel = 0
+LoadingBar.Visible = false
+LoadingBar.ZIndex = 10
+
+Instance.new("UICorner", LoadingBar).CornerRadius = UDim.new(0, 2)
+
+--// Clear Button
+local ClearBtn = Instance.new("TextButton", ButtonsContainer)
+ClearBtn.Size = UDim2.new(0.48, 0, 1, 0)
+ClearBtn.Position = UDim2.new(0.52, 0, 0, 0)
+ClearBtn.BackgroundColor3 = Colors.card
+ClearBtn.BorderSizePixel = 0
+ClearBtn.Text = "🗑️ Clear"
+ClearBtn.TextColor3 = Colors.text
+ClearBtn.Font = Enum.Font.GothamBlack
+ClearBtn.TextSize = 18
+ClearBtn.AutoButtonColor = false
+
+Instance.new("UICorner", ClearBtn).CornerRadius = UDim.new(0, 15)
+
+local ClearStroke = Instance.new("UIStroke", ClearBtn)
+ClearStroke.Thickness = 2
+ClearStroke.Color = Colors.error
+ClearStroke.Transparency = 0.5
+
+ClearBtn.MouseEnter:Connect(function()
+    TweenService:Create(ClearBtn, TweenInfo.new(0.2), {BackgroundColor3 = Colors.error}):Play()
+    TweenService:Create(ClearStroke, TweenInfo.new(0.2), {Transparency = 0}):Play()
+end)
+
+ClearBtn.MouseLeave:Connect(function()
+    TweenService:Create(ClearBtn, TweenInfo.new(0.2), {BackgroundColor3 = Colors.card}):Play()
+    TweenService:Create(ClearStroke, TweenInfo.new(0.2), {Transparency = 0.5}):Play()
+end)
+
+ClearBtn.MouseButton1Click:Connect(function()
+    PlaySound("6895079853", 0.3)
+    MessageBox.Text = ""
+    StatusLabel.Text = "🗑️ Cleared"
+    StatusLabel.TextColor3 = Colors.textDim
+    FailedMessage = nil
+    HideRetryButton()
+    task.delay(2, function()
+        if StatusLabel.Text == "🗑️ Cleared" then
+            StatusLabel.Text = ""
+        end
+    end)
+end)
+
+--// Status Label
+local StatusLabel = Instance.new("TextLabel", Content)
+StatusLabel.Size = UDim2.new(1, 0, 0, 25)
+StatusLabel.Position = UDim2.new(0, 0, 1, -100)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = ""
+StatusLabel.TextColor3 = Colors.success
+StatusLabel.Font = Enum.Font.GothamBold
+StatusLabel.TextSize = 14
+
+--// ==================== [TIME FORMATTING] ====================
+local function GetArabicDayName(dayNum)
+    local days = {"الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"}
+    return days[dayNum] or ""
+end
+
+local function GetArabicMonthName(monthNum)
+    local months = {"يناير", "فبراير", "مارس", "إبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"}
+    return months[monthNum] or ""
+end
+
+local function FormatTimestamp()
+    local timeTable = os.date("*t")
+    local dayName = GetArabicDayName(timeTable.wday)
+    local monthName = GetArabicMonthName(timeTable.month)
+    
+    return {
+        time = os.date("%H:%M:%S"),
+        date = os.date("%Y-%m-%d"),
+        arabic = dayName .. "، " .. timeTable.day .. " " .. monthName .. " " .. timeTable.year,
+        timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")
+    }
+end
+
+--// ==================== [MESSAGE FORMATTING - LUXURY STYLE] ====================
+local function FormatMessage(username, message, channelName)
+    local timeData = FormatTimestamp()
+    
+    local embed = {
+        {
+            ["title"] = "✨ ━━━━ 「 " .. string.upper(channelName) .. " 」 ━━━━ ✨",
+            ["description"] = "**👤 From: " .. username .. "**\n\n" .. message .. "\n\n━━━━━━━━━━━━━━━━━━━━━━━",
+            ["color"] = WEBHOOKS[SelectedWebhook].color,
+            ["footer"] = {
+                ["text"] = "⏰ " .. timeData.time .. " • " .. timeData.arabic,
+                ["icon_url"] = "https://cdn.discordapp.com/emojis/748954768916422770.png"
+            },
+            ["timestamp"] = timeData.timestamp
+        }
+    }
+    
+    return embed
+end
+
+--// ==================== [SEND SYSTEM] ====================
+local function SendToWebhook(webhook, data, retryCount)
+    retryCount = retryCount or 0
+    local maxRetries = 3
+    
+    local success, response = pcall(function()
+        local jsonData = HttpService:JSONEncode(data)
+        
+        local reqFunc = nil
+        if syn and syn.request then
+            reqFunc = syn.request
+        elseif request then
+            reqFunc = request
+        elseif http and http.request then
+            reqFunc = http.request
+        else
+            error("No HTTP request method available")
+        end
+        
+        local result = reqFunc({
+            Url = webhook.url,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json",
+                ["User-Agent"] = "LuxuryWebhookSender/3.0"
+            },
+            Body = jsonData
+        })
+        
+        if result and result.StatusCode and result.StatusCode >= 400 then
+            error("HTTP Error: " .. tostring(result.StatusCode))
+        end
+        
+        return result
+    end)
+    
+    if not success and retryCount < maxRetries then
+        task.wait(1 * (retryCount + 1))
+        return SendToWebhook(webhook, data, retryCount + 1)
+    end
+    
+    return success, response
+end
+
+local function ShowRetryButton()
+    RetryBtn.Visible = true
+    SendBtn.Size = UDim2.new(0.3, 0, 1, 0)
+    ClearBtn.Size = UDim2.new(0.3, 0, 1, 0)
+    ClearBtn.Position = UDim2.new(0.66, 0, 0, 0)
+end
+
+local function HideRetryButton()
+    RetryBtn.Visible = false
+    SendBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    ClearBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    ClearBtn.Position = UDim2.new(0.52, 0, 0, 0)
+end
+
+local function SendMessage(isRetry)
+    if IsSending then return end
+    
+    if not UsernameBox or not MessageBox then
+        warn("UI elements not found!")
+        return
+    end
+    
+    local username = UsernameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+    local message = MessageBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+    
+    if isRetry and FailedMessage then
+        message = FailedMessage.message
+        username = FailedMessage.username
+        MessageBox.Text = message
+        UsernameBox.Text = username
+    end
+    
+    if username == "" then
+        StatusLabel.TextColor3 = Colors.error
+        StatusLabel.Text = "❌ Please enter your name"
+        PlaySound("6549339771", 0.5)
+        return
+    end
+    
+    if message == "" then
+        StatusLabel.TextColor3 = Colors.error
+        StatusLabel.Text = "❌ Please enter a message"
+        PlaySound("6549339771", 0.5)
+        return
+    end
+    
+    if #message > 2000 then
+        StatusLabel.TextColor3 = Colors.error
+        StatusLabel.Text = "❌ Message too long (max 2000 characters)"
+        PlaySound("6549339771", 0.5)
+        return
+    end
+    
+    FailedMessage = {
+        username = username,
+        message = message
+    }
+    
+    IsSending = true
+    PlaySound("6895079853", 0.5)
+    
+    if not isRetry then
+        HideRetryButton()
+    end
+    
+    TweenService:Create(Shine, TweenInfo.new(0.6), {Position = UDim2.new(1, 0, 0, 0)}):Play()
+    task.delay(0.6, function()
+        if Shine and Shine.Parent then
+            Shine.Position = UDim2.new(0, -80, 0, 0)
+        end
+    end)
+    
+    SendText.Text = isRetry and "🔄 Retrying..." or "⏳ Sending..."
+    LoadingBar.Visible = true
+    TweenService:Create(LoadingBar, TweenInfo.new(1.5), {Size = UDim2.new(1, 0, 0, 3)}):Play()
+    
+    local webhook = WEBHOOKS[SelectedWebhook]
+    local embeds = FormatMessage(username, message, webhook.name)
+    
+    local data = {
+        ["username"] = "💎 Luxury Messenger",
+        ["avatar_url"] = "https://cdn.discordapp.com/embed/avatars/0.png",
+        ["embeds"] = embeds
+    }
+    
+    task.spawn(function()
+        local success, err = SendToWebhook(webhook, data)
+        
+        task.wait(0.5)
+        
+        IsSending = false
+        LoadingBar.Size = UDim2.new(0, 0, 0, 3)
+        LoadingBar.Visible = false
+        
+        if success then
+            SendText.Text = "✅ Sent!"
+            StatusLabel.TextColor3 = Colors.success
+            StatusLabel.Text = "✅ Message sent to " .. webhook.name
+            MessageBox.Text = ""
+            FailedMessage = nil
+            HideRetryButton()
+            PlaySound("6549339781", 0.6)
+            
+            task.delay(2.5, function()
+                if SendText and SendText.Parent then
+                    SendText.Text = "🚀 Send Message"
+                end
+                if StatusLabel and StatusLabel.Parent then
+                    StatusLabel.Text = ""
+                end
+            end)
+        else
+            SendText.Text = "❌ Failed"
+            StatusLabel.TextColor3 = Colors.error
+            StatusLabel.Text = "❌ Failed! Please try again."
+            ShowRetryButton()
+            PlaySound("6549339771", 0.5)
+            
+            task.delay(3, function()
+                if SendText and SendText.Parent then
+                    SendText.Text = "🚀 Send Message"
+                end
+            end)
+        end
+    end)
+end
+
+SendBtn.MouseButton1Click:Connect(function() SendMessage(false) end)
+
+RetryBtn.MouseButton1Click:Connect(function()
+    PlaySound("6895079853", 0.4)
+    SendMessage(true)
+end)
+
+SendBtn.MouseEnter:Connect(function()
+    if not IsSending then
+        local currentSize = SendBtn.Size
+        local currentPos = SendBtn.Position
+        TweenService:Create(SendBtn, TweenInfo.new(0.2), {
+            Size = UDim2.new(currentSize.X.Scale, currentSize.X.Offset + 4, currentSize.Y.Scale, currentSize.Y.Offset + 4),
+            Position = UDim2.new(currentPos.X.Scale, currentPos.X.Offset - 2, currentPos.Y.Scale, currentPos.Y.Offset - 2)
+        }):Play()
+    end
+end)
+
+SendBtn.MouseLeave:Connect(function()
+    if not IsSending then
+        local currentSize = SendBtn.Size
+        local currentPos = SendBtn.Position
+        TweenService:Create(SendBtn, TweenInfo.new(0.2), {
+            Size = UDim2.new(currentSize.X.Scale, currentSize.X.Offset - 4, currentSize.Y.Scale, currentSize.Y.Offset - 4),
+            Position = UDim2.new(currentPos.X.Scale, currentPos.X.Offset + 2, currentPos.Y.Scale, currentPos.Y.Offset + 2)
+        }):Play()
+    end
+end)
+
+--// Close Button
+local CloseX = Instance.new("TextButton", Main)
+CloseX.Size = UDim2.new(0, 45, 0, 45)
+CloseX.Position = UDim2.new(1, -55, 0, 15)
+CloseX.BackgroundTransparency = 1
+CloseX.Text = "✕"
+CloseX.TextColor3 = Colors.textDim
+CloseX.Font = Enum.Font.GothamBold
+CloseX.TextSize = 24
+CloseX.ZIndex = 100
+
+CloseX.MouseEnter:Connect(function()
+    TweenService:Create(CloseX, TweenInfo.new(0.2), {TextColor3 = Colors.error}):Play()
+end)
+
+CloseX.MouseLeave:Connect(function()
+    TweenService:Create(CloseX, TweenInfo.new(0.2), {TextColor3 = Colors.textDim}):Play()
+end)
+
+CloseX.MouseButton1Click:Connect(function()
+    CloseAnimation()
+end)
+
+--// Drag Functionality
+local dragging = false
+local dragStart = nil
+local startPos = nil
+
+Main.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local pos = input.Position
+        if pos.Y < Main.AbsolutePosition.Y + 80 then
+            dragging = true
+            dragStart = pos
+            startPos = Main.Position
+        end
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+--// Keyboard Shortcuts
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.Return and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+        SendMessage(false)
+    end
+end)
+
+--// تشغيل أنميشن الفتح
+OpenAnimation()
